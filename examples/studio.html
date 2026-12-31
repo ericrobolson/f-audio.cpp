@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Studio · f-audio</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#222036;--purple:#6147d9;--line:#dedde6;--faint:#68677c;--wash:#f5f4fa}
+body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main,header{width:min(1080px,92%);margin:auto}
+header,.row,.controls,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:78px;border-bottom:1px solid var(--line);font-size:18px;letter-spacing:-.5px}
+header span{margin-left:auto;font-size:13px;color:#52645f;letter-spacing:0}
+header span:before{content:"";display:inline-block;width:8px;height:8px;background:#229977;border-radius:50%;margin-right:7px}
+h1{font-size:clamp(32px,5vw,45px);letter-spacing:-2px;margin:28px 0 2px;line-height:1.2}
+p{margin:4px 0;color:var(--faint)}
+h2{font-size:20px;letter-spacing:-.6px;margin:0}
+nav{margin:25px 0 18px;gap:8px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,textarea,#preset{border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:white}
+button{cursor:pointer;font-size:14px;font-weight:600;transition:background .14s}
+button:hover{background:#efecff;border-color:#aba1ed}
+button:disabled{opacity:.55;cursor:wait}
+nav button{border-radius:30px;text-transform:capitalize;padding:8px 16px}
+nav button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section,footer{border:1px solid #e1dfea;border-radius:19px;padding:25px;background:white;box-shadow:0 3px 6px #23203404;min-width:0}
+.row{justify-content:space-between}
+small,#count,.sub{font-size:13px;color:var(--faint)}
+label{font-weight:600;font-size:14px}
+select{max-width:100%;width:100%;font-size:14px}
+.track{margin:19px 0}
+.track .row{gap:9px;flex-wrap:nowrap}
+.track select{min-width:0;flex:1}
+.track b{width:39px;font-size:14px;text-align:right}
+.track button{border:0;font-size:18px;padding:3px 6px}
+input[type=range]{width:100%;accent-color:var(--purple);margin:10px 0 0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--purple)}
+#add{padding:6px 10px;color:var(--purple);border-color:#d9d2fa}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#auRow{display:flex;align-items:center;gap:6px;margin:10px 0 17px}
+textarea{resize:vertical;width:100%;min-height:116px;margin:20px 0 12px;line-height:1.55;font-size:16px;padding:14px;background:#fbfbfe}
+.primary{background:var(--purple);color:white;border-color:transparent;padding:12px 19px}
+.primary:hover{background:#4d33c3}
+#preview{width:100%;font-size:15px}
+#player{margin-top:18px;border-radius:14px;background:#282440;color:#f3efff;padding:16px}
+canvas{width:100%;height:72px;display:block;cursor:pointer}
+audio{width:100%;height:36px;display:block;margin-top:10px;color-scheme:dark}
+#player a{color:#d6caff;font-size:13px}
+#status{font-size:13px;overflow-wrap:anywhere;max-width:100%}
+footer{margin:18px 0 36px}
+.controls{margin:13px 0 9px}
+#preset{min-width:100px;flex:1;background:var(--wash);font:14px monospace;padding:15px}
+code{color:#53439d}
+@media(max-width:790px){.grid{grid-template-columns:1fr}section,footer{padding:18px}header{height:60px}nav{margin:18px 0}nav button{padding:7px 11px}.controls>*{width:100%}#preset{flex:auto}}
+</style>
+<header><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#6147d9"/><path d="M7 15v4m5-9v14m5-18v22m5-16v10m5-7v4" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg><strong>f-audio</strong><span>Local · Kokoro-82M</span></header>
+<main>
+<h1>Voice Studio</h1>
+<p>Start with a preset, mix voices and listen to the result.</p>
+<nav aria-label="Starting presets"></nav>
+<div class="grid">
+<section>
+<div class="row"><h2>Voice blend</h2><button id="add">+ Add voice</button></div>
+<div id="tracks"></div>
+<p class="sub" id="language"></p>
+<label id="auRow"><input type="checkbox" id="au"> Australian vowels <small>Experimental</small></label>
+<hr>
+<div class="row"><label for="speed">Speaking speed</label><strong id="rate"></strong></div>
+<input id="speed" type="range" min="0.5" max="2" step="0.05" value="1">
+</section>
+<section>
+<div class="row"><h2><label for="text" style="font:inherit">Preview text</label></h2><span id="count"></span></div>
+<textarea id="text" maxlength="500">Good morning! The next train to Mumbai leaves at nine thirty. Please have your ticket ready.</textarea>
+<button id="preview" class="primary">▶ &nbsp; Generate &amp; play</button>
+<div id="player">
+<div class="row"><span id="status" role="status">Ready to generate</span><a id="download" download="voice.wav" hidden>Save WAV ↓</a></div>
+<canvas aria-hidden="true"></canvas>
+<audio controls></audio>
+</div>
+</section>
+</div>
+<footer>
+<div class="row"><h2>Preset</h2><button id="reset">Reset to crate default</button></div>
+<div class="controls"><input id="preset" aria-label="Preset string" readonly><button class="primary" id="copy">Copy preset</button></div>
+<small>Use this value with <code>--voice</code> or paste it between the quotes of <code>DEFAULT_VOICE</code> in <code>src/lib.rs</code>.</small>
+</footer>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const audio=document.querySelector('audio'), canvas=document.querySelector('canvas');
+const status=$('status'), text=$('text'), speed=$('speed'), au=$('au'), preset=$('preset');
+const data=await (await fetch('/voices')).json();
+const options=new Map();
+for(const line of data.voices.trim().split('\n')){
+  const [language,ids]=line.split('  ');
+  for(const id of ids.split(' ')) options.set(id,language);
+}
+let mix=[], rendered='', peaks=[], url;
+const signature=()=>JSON.stringify({preset:preset.value,text:text.value});
+function update(){
+  const lang=options.get(mix[0].id);
+  $('language').textContent='Pronunciation follows the first voice · '+lang;
+  au.disabled=lang!=='British English';
+  if(au.disabled) au.checked=false;
+  document.querySelectorAll('.track b').forEach((b,i)=>b.textContent=mix[i].weight+'%');
+  const blend=mix.map(v=>v.id+'('+v.weight+')').join('+');
+  preset.value=blend+(au.checked?'~au':'')+(+speed.value===1?'':'@'+speed.value);
+  $('rate').textContent=(+speed.value).toFixed(2)+'×';
+  $('count').textContent=text.value.length+' / 500';
+  $('add').disabled=mix.length>=4;
+  $('copy').textContent='Copy preset';
+  if(rendered) status.textContent=rendered===signature()?'Current preview':'Settings changed · generate again';
+  for(const btn of document.querySelectorAll('nav button'))btn.setAttribute('aria-pressed',btn.dataset.preset===preset.value);
+}
+// Redistribute the remaining percentage without losing a voice to rounding.
+function balance(voices, remaining=100){
+  let sum=voices.reduce((s,v)=>s+v.weight,0);
+  voices.forEach((v,i)=>{
+    const weight=Math.min(remaining-voices.length+i+1,Math.max(1,Math.round(v.weight*remaining/sum)));
+    sum-=v.weight;
+    remaining-=weight;
+    v.weight=weight;
+  });
+}
+function tracks(){
+  balance(mix);
+  $('tracks').replaceChildren();
+  mix.forEach((v,i)=>{
+    const box=document.createElement('div');
+    box.className='track';
+    box.innerHTML='<div class="row"><select></select><b></b><button title="Remove voice">×</button></div><input type="range" min="1" max="100">';
+    const select=box.querySelector('select'),slider=box.querySelector('input'),remove=box.querySelector('button');
+    for(const [id,lang] of options){
+      const name=id.split('_')[1];
+      select.add(new Option(name[0].toUpperCase()+name.slice(1)+' · '+lang+' · '+id[1].toUpperCase(),id));
+    }
+    select.value=v.id;
+    select.setAttribute('aria-label','Voice '+(i+1));
+    select.onchange=()=>{v.id=select.value;update()};
+    slider.max=101-mix.length;
+    slider.hidden=mix.length===1;
+    slider.value=v.weight;
+    slider.setAttribute('aria-label','Voice '+(i+1)+' weight');
+    slider.oninput=()=>{
+      v.weight=+slider.value;
+      balance(mix.filter(other=>other!==v),100-v.weight);
+      document.querySelectorAll('.track input').forEach((s,j)=>s.value=mix[j].weight);
+      update();
+    };
+    remove.hidden=mix.length===1;
+    remove.onclick=()=>{mix.splice(i,1);tracks()};
+    $('tracks').append(box);
+  });
+  update();
+}
+function load(blend,accent,rate=1){
+  mix=blend.split('+').map(part=>{
+    const [id,w]=part.replace(')','').split('(');
+    return {id,weight:Number(w||1)};
+  });
+
+  speed.value=rate;au.checked=accent;tracks();
+}
+for(const [name,blend,accent] of data.presets){
+  const btn=document.createElement('button');
+  btn.textContent=name;
+  btn.onclick=()=>load(blend,accent);
+  load(blend,accent);
+  btn.dataset.preset=preset.value;
+  document.querySelector('nav').append(btn);
+}
+$('reset').onclick=()=>load(data.blend,data.au,data.speed);
+$('reset').click();
+$('add').onclick=()=>{if(mix.length<4){mix.push({id:[...options.keys()].find(id=>!mix.some(v=>v.id===id)),weight:25});tracks()}};
+text.oninput=speed.oninput=au.onchange=update;
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(preset.value);$('copy').textContent='Copied ✓'}
+  catch{preset.select();$('copy').textContent='Press Ctrl/Cmd+C'}
+};
+function draw(){
+  const w=canvas.width=canvas.clientWidth*2,h=canvas.height=144,ctx=canvas.getContext('2d');
+  const progress=audio.currentTime/audio.duration||0;
+  for(let i=0;i<Math.max(1,peaks.length);i++){
+    const size=w/(peaks.length||1),height=Math.max(2,(peaks[i]||0)*h);
+    ctx.fillStyle=i/peaks.length<progress?'#b79fff':'#847da5';
+    ctx.fillRect(i*size,(h-height)/2,Math.max(1,size-2),height);
+  }
+}
+new ResizeObserver(draw).observe(canvas);
+audio.ontimeupdate=draw;
+canvas.onclick=e=>{if(audio.duration)audio.currentTime=audio.duration*e.offsetX/canvas.clientWidth};
+$('preview').onclick=async()=>{
+  const body=signature();
+  audio.pause();$('preview').disabled=true;status.textContent='Generating locally…';
+  try{
+    const response=await fetch('/preview',{method:'POST',headers:{'Content-Type':'application/json'},body});
+    if(!response.ok) throw Error(await response.text());
+    const blob=await response.blob();
+    const ctx=new OfflineAudioContext(1,1,24000);
+    const samples=(await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
+    peaks=Array.from({length:128},(_,i)=>{
+      let max=0;
+      for(let j=Math.floor(i*samples.length/128);j<(i+1)*samples.length/128;j++) max=Math.max(max,Math.abs(samples[j]));
+      return max;
+    });
+    if(url)URL.revokeObjectURL(url);
+    url=URL.createObjectURL(blob);
+    audio.src=$('download').href=url;
+    $('download').hidden=false;
+    rendered=body;update();draw();
+    if(rendered===signature())await audio.play().catch(()=>status.textContent='Ready · press play');
+  }catch(e){status.textContent=e.message}
+  finally{$('preview').disabled=false}
+};
+</script>
+</html>
