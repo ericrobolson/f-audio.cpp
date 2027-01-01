@@ -1,59 +1,17 @@
 use crate::{Config, Error, Result};
-use sha2::{Digest, Sha256};
-use std::{
-    env,
-    fs::{self, File},
-    io,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
+use f_core::{
+    artifacts::{Store, download, existing},
+    process::run,
 };
-use tempfile::{NamedTempFile, TempDir};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+use tempfile::TempDir;
 
-fn run(command: &mut Command) -> Result<()> {
-    let tool = command.get_program().to_string_lossy().into_owned();
-    let result = command
-        .stdout(Stdio::null())
-        .output()
-        .map_err(|e| Error::Install(format!("cannot run {tool}: {e}")))?;
-    if !result.status.success() {
-        return Err(Error::Install(format!(
-            "{tool} failed ({}): {}",
-            result.status,
-            String::from_utf8_lossy(&result.stderr).trim()
-        )));
-    }
-    Ok(())
-}
-
-fn download(dir: &Path, url: &str, expected: &str) -> Result<NamedTempFile> {
-    let mut tmp = NamedTempFile::new_in(dir)?;
-    run(Command::new("curl")
-        .args([
-            "-q",
-            "--proto",
-            "=https",
-            "-fsSL",
-            "--retry",
-            "2",
-            "--connect-timeout",
-            "20",
-            "-o",
-        ])
-        .arg(tmp.path())
-        .arg(url))?;
-    let mut hash = Sha256::new();
-    io::copy(&mut tmp, &mut hash)?;
-    if format!("{:x}", hash.finalize()) != expected {
-        return Err(Error::Install(format!("SHA-256 mismatch for {url}")));
-    }
-    Ok(tmp)
-}
-
-fn existing(file: &Path) -> Result<PathBuf> {
-    if !file.is_file() {
-        return Err(Error::Install(format!("missing file {}", file.display())));
-    }
-    Ok(file.canonicalize()?)
+fn install_error(err: std::io::Error) -> Error {
+    Error::Install(err.to_string())
 }
 
 const VERSION: &str = "v0.9.10-preview";
@@ -81,30 +39,14 @@ fn release() -> Result<(&'static str, &'static str)> {
     }
 }
 
-fn locked_root(config: &Config) -> Result<(PathBuf, File)> {
-    let root = config
-        .root
-        .clone()
-        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join("local-models")))
-        .ok_or_else(|| Error::Install("set HOME or Config.root".into()))?;
-    fs::create_dir_all(&root)?;
-    let lock = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(root.join(".f-audio.lock"))?;
-    lock.lock()?;
-    Ok((root, lock))
-}
-
 /// Prepare just the native CLI and its sibling libraries.
 pub fn install_cli(config: &Config) -> Result<PathBuf> {
     if let Some(path) = &config.cli_path {
-        return existing(path);
+        return existing(path).map_err(install_error);
     }
     let (platform, hash) = release()?;
-    let (root, _lock) = locked_root(config)?;
-    let parent = root.join("audio.cpp").join(VERSION);
+    let store = Store::lock(config.root.as_deref(), "f-audio")?;
+    let parent = store.root().join("audio.cpp").join(VERSION);
     let dir = parent.join(platform);
     let cli = dir.join("audiocpp_cli");
     if !dir.exists() {
@@ -113,22 +55,23 @@ pub fn install_cli(config: &Config) -> Result<PathBuf> {
         let url = format!(
             "https://github.com/0xShug0/audio.cpp/releases/download/{VERSION}/audio-{VERSION}-bin-{platform}.tar.gz"
         );
-        let archive = download(&parent, &url, hash)?;
+        let archive = download(&parent, &url, hash).map_err(install_error)?;
         run(Command::new("tar")
             .arg("-xzf")
             .arg(archive.path())
             .arg("-C")
-            .arg(work.path()))?;
-        existing(&work.path().join("audiocpp_cli"))?;
+            .arg(work.path()))
+        .map_err(install_error)?;
+        existing(&work.path().join("audiocpp_cli")).map_err(install_error)?;
         fs::rename(work.path(), dir)?;
     }
-    existing(&cli)
+    existing(&cli).map_err(install_error)
 }
 
 /// Return absolute paths to the executable and GGUF, downloading missing assets.
 pub fn install(config: &Config) -> Result<(PathBuf, PathBuf)> {
     if let Some(path) = &config.model_path {
-        let model = existing(path)?;
+        let model = existing(path).map_err(install_error)?;
         return Ok((install_cli(config)?, model));
     }
     if config.family != "kokoro_tts" {
@@ -155,18 +98,13 @@ pub fn install(config: &Config) -> Result<(PathBuf, PathBuf)> {
         }
     };
     let cli = install_cli(config)?;
-    let (root, _lock) = locked_root(config)?;
-    let dir = root.join("tts/kokoro-82m");
+    let store = Store::lock(config.root.as_deref(), "f-audio")?;
     let filename = format!("kokoro-82m-{variant}.gguf");
-    let model = dir.join(&filename);
-    if !model.exists() {
-        fs::create_dir_all(&dir)?;
-        let url = format!(
-            "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/{REV}/Kokoro-82M-GGUF/{filename}"
-        );
-        download(&dir, &url, hash)?
-            .persist(&model)
-            .map_err(|e| e.error)?;
-    }
-    Ok((cli, existing(&model)?))
+    let url = format!(
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/{REV}/Kokoro-82M-GGUF/{filename}"
+    );
+    let model = store
+        .ensure(&Path::new("tts/kokoro-82m").join(filename), &url, hash)
+        .map_err(install_error)?;
+    Ok((cli, model))
 }

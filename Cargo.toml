@@ -12,7 +12,7 @@ default = ["cli"]
 cli = ["sync", "dep:clap", "dep:crossterm"]
 sync = ["runtime"]
 async = ["runtime", "dep:tokio"]
-runtime = ["dep:tempfile", "dep:sha2"]
+runtime = ["dep:tempfile", "dep:f-core"]
 
 [[bin]]
 name = "f-audio"
@@ -23,7 +23,7 @@ thiserror = "2"
 clap = { version = "4", features = ["derive", "env"], optional = true }
 crossterm = { version = "0.29", optional = true }
 tempfile = { version = "3", optional = true }
-sha2 = { version = "0.10", optional = true }
+f-core = { git = "https://github.com/ericrobolson/f-core", rev = "d5a0cd4a8d71921962ae4bccd4397ab20a241acb", default-features = false, features = ["artifacts"], optional = true }
 tokio = { version = "1", features = ["rt"], optional = true }
 
 [dev-dependencies]

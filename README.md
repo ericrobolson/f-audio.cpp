@@ -109,6 +109,9 @@ The installer locks updates and checks SHA-256 before publishing each download.
 Existing files are trusted and reused offline. To repair a damaged installation,
 remove the affected platform directory or GGUF and repeat `f-audio install`.
 
+Set `F_MODELS_DIR` to change the shared model directory. An explicit
+`--root`, `F_AUDIO_ROOT`, or Rust `Config.root` takes precedence.
+
 ```text
 ~/local-models/
   audio.cpp/v0.9.10-preview/<platform>/audiocpp_cli

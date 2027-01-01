@@ -243,12 +243,21 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "crossterm",
+ "f-core",
  "serde_json",
- "sha2",
  "tempfile",
  "thiserror",
  "tiny_http",
  "tokio",
+]
+
+[[package]]
+name = "f-core"
+version = "0.1.0"
+source = "git+https://github.com/ericrobolson/f-core?rev=d5a0cd4a8d71921962ae4bccd4397ab20a241acb#d5a0cd4a8d71921962ae4bccd4397ab20a241acb"
+dependencies = [
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
